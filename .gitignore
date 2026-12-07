@@ -1,0 +1,5 @@
+hidden_files/
+node_modules/
+*.key
+*.pem
+.DS_Store
