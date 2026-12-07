@@ -1,7 +1,7 @@
-/* Uji render browser frontend Tavern Bounties di Chrome headless.
- * Prasyarat: python http.server jalan di 127.0.0.1:8000 (folder ini),
- * dan proxy RPC lokal jalan di 127.0.0.1:26657 (teruskan ke Onyx).
- * Jalanin: NODE_PATH=~/workspace/prism-record/node_modules node browser-test.cjs
+/* Browser render test for the Tavern Bounties frontend in headless Chrome.
+ * Prerequisites: python http.server running on 127.0.0.1:8000 (this folder),
+ * and the local RPC proxy running on 127.0.0.1:26657 (forwards to Onyx).
+ * Run: NODE_PATH=~/workspace/prism-record/node_modules node browser-test.cjs
  */
 const { chromium } = require('playwright-core');
 
@@ -19,21 +19,21 @@ const { chromium } = require('playwright-core');
   await page.goto('http://127.0.0.1:8000/?rpc=http://127.0.0.1:26658', { waitUntil: 'networkidle', timeout: 60000 });
   await page.waitForTimeout(4000);
   const listText = await page.evaluate(() => document.body.innerText);
-  console.log('---TEKS RENDER (daftar)---\n' + listText);
+  console.log('---RENDERED TEXT (list)---\n' + listText);
 
-  // Klik bounty pertama, cek tampilan detail.
+  // Click the first bounty, check the detail view.
   const card = await page.$('.bounty');
   if (card) {
     await card.click();
     await page.waitForTimeout(4000);
     const detailText = await page.evaluate(() => document.getElementById('detail-body').innerText + '\n[AKSI]\n' + document.getElementById('detail-actions').innerText);
-    console.log('---TEKS DETAIL---\n' + detailText);
+    console.log('---DETAIL TEXT---\n' + detailText);
   } else {
-    console.log('TIDAK ADA KARTU BOUNTY DI-RENDER');
+    console.log('NO BOUNTY CARD RENDERED');
   }
 
   console.log('---CONSOLE/REQUEST ERROR---\n' + (errors.join('\n') || 'none'));
   await page.screenshot({ path: 'screenshot.png', fullPage: true });
-  console.log('screenshot tersimpan: screenshot.png');
+  console.log('screenshot saved: screenshot.png');
   await browser.close();
 })().catch((e) => { console.error('ERROR: ' + e.message); process.exit(1); });
