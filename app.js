@@ -1,8 +1,8 @@
 /* Tavern Bounties frontend.
- * Baca: query realm Onyx lewat RPC abci_query vm/qeval (GET, CORS terbuka).
- * Tulis: transaksi lewat dompet Adena (window.adena.DoContract, /vm.m_call).
- * Jalankan lokal: python3 -m http.server 8000 (di folder ini), buka http://127.0.0.1:8000/
- * Untuk uji lewat proxy RPC lokal: http://127.0.0.1:8000/?rpc=http://127.0.0.1:26657
+ * Read: query the Onyx realm via RPC abci_query vm/qeval (GET, open CORS).
+ * Write: transactions via the Adena wallet (window.adena.DoContract, /vm.m_call).
+ * Run locally: python3 -m http.server 8000 (in this folder), open http://127.0.0.1:8000/
+ * To test via a local RPC proxy: http://127.0.0.1:8000/?rpc=http://127.0.0.1:26657
  */
 
 (function () {
@@ -24,11 +24,11 @@
   var RPC_URL = (rpcParam || DEFAULT_RPC).replace(/\/$/, '');
 
   var STATUS_ID = {
-    open: 'Terbuka', claimed: 'Diambil', submitted: 'Bukti Masuk',
-    done: 'Selesai', cancelled: 'Dibatalkan', unknown: 'Tidak Dikenal'
+    open: 'Open', claimed: 'Claimed', submitted: 'Proof Submitted',
+    done: 'Done', cancelled: 'Cancelled', unknown: 'Unknown'
   };
 
-  /* ---------- util murni (bisa diuji dari Node) ---------- */
+  /* ---------- pure utils (testable from Node) ---------- */
 
   function b64encodeUtf8(s) {
     var bytes = new TextEncoder().encode(s);
@@ -44,7 +44,7 @@
     return new TextDecoder().decode(bytes);
   }
 
-  /* Balikkan nilai Gno yang tampil sebagai ("..." string) menjadi string isi. */
+  /* Turn a Gno value shown as ("..." string) back into its content string. */
   function unwrapGnoString(s) {
     s = String(s).trim();
     if (s.indexOf('("') !== 0) return s;
@@ -61,14 +61,14 @@
     }
   }
 
-  /* Realm menyimpan teks lewat sanitize.InlineText yang meng-escape tanda
-   * baca markdown dengan backslash (mis. "GNOT\."). Kembalikan ke bentuk
-   * baca saat tampil; HTML tetap di-escape terpisah oleh esc(). */
+  /* The realm stores text via sanitize.InlineText, which escapes markdown
+   * punctuation with a backslash (e.g. "GNOT\."). Restore the readable
+   * form when displaying; HTML is still escaped separately by esc(). */
   function unsanitize(s) {
     return String(s).replace(/\\([\\`*_{}[\]()#+\-.!>|])/g, '$1');
   }
 
-  /* "- #1: Judul - 5000000ugnot - open" -> {id, title, reward, status} */
+  /* "- #1: Title - 5000000ugnot - open" -> {id, title, reward, status} */
   function parseList(text) {
     if (!text || text.trim() === 'No bounties yet.') return [];
     var out = [];
@@ -79,7 +79,7 @@
     return out;
   }
 
-  /* Output GetBounty ("- id: 1\n- title: ...\n...") -> objek bounty. */
+  /* GetBounty output ("- id: 1\n- title: ...\n...") -> bounty object. */
   function parseBountyDetail(text) {
     if (!text || text.trim() === '404') return null;
     var b = { id: 0, title: '', description: '', reward: 0, poster: '', builder: '', proof: '', status: 'unknown', deadline: '' };
@@ -97,7 +97,7 @@
 
   function formatGnot(ugnot) {
     var g = ugnot / UGNOT_PER_GNOT;
-    return (Math.round(g * 1000000) / 1000000).toString().replace('.', ',') + ' GNOT';
+    return (Math.round(g * 1000000) / 1000000).toString() + ' GNOT';
   }
 
   function shortAddr(a) {
@@ -112,7 +112,7 @@
       .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   }
 
-  /* ---------- RPC baca ---------- */
+  /* ---------- RPC reads ---------- */
 
   function qevalUrl(expr) {
     var data = b64encodeUtf8(REALM_PATH + '.' + expr);
@@ -124,7 +124,7 @@
     if (!res.ok) throw new Error('RPC HTTP ' + res.status);
     var json = await res.json();
     var b64 = json && json.result && json.result.response && json.result.response.ResponseBase && json.result.response.ResponseBase.Data;
-    if (!b64) throw new Error('Respons RPC kosong');
+    if (!b64) throw new Error('Empty RPC response');
     return unwrapGnoString(b64decodeUtf8(b64));
   }
 
@@ -137,19 +137,19 @@
     return parseBountyDetail(await qeval('GetBounty(' + id + ')'));
   }
 
-  /* ---------- Adena tulis ---------- */
+  /* ---------- Adena writes ---------- */
 
   var state = { address: '', bounties: [], selectedId: null, selected: null };
 
   function needAdena() {
-    if (!window.adena) throw new Error('Ekstensi Adena belum terpasang. Pasang dari https://adena.app, lalu muat ulang halaman ini.');
+    if (!window.adena) throw new Error('The Adena extension is not installed. Install it from https://adena.app, then reload this page.');
   }
 
   async function connectAdena() {
     needAdena();
     try {
       await window.adena.AddNetwork({ chainId: CHAIN_ID, chainName: 'Gno Onyx Testnet', rpcUrl: DEFAULT_RPC });
-    } catch (e) { /* jaringan kemungkinan sudah ditambahkan sebelumnya */ }
+    } catch (e) { /* network may already have been added */ }
     await window.adena.SwitchNetwork(CHAIN_ID);
     await window.adena.AddEstablish('Tavern Bounties');
     var acc = await window.adena.GetAccount();
@@ -184,7 +184,7 @@
     return res.hash || res.transactionHash || res.txHash || '';
   }
 
-  /* ---------- UI (hanya di browser) ---------- */
+  /* ---------- UI (browser only) ---------- */
 
   if (typeof window !== 'undefined' && typeof document !== 'undefined') {
 
@@ -222,7 +222,7 @@
   function renderList() {
     var listEl = $('bounty-list');
     if (!state.bounties.length) {
-      listEl.innerHTML = '<div class="empty">Belum ada bounty. Jadilah yang pertama memasang bounty di tavern ini.</div>';
+      listEl.innerHTML = '<div class="empty">No bounties yet. Be the first to post a bounty in this tavern.</div>';
       return;
     }
     listEl.innerHTML = state.bounties.map(function (b) {
@@ -241,18 +241,18 @@
   }
 
   async function refreshList() {
-    $('list-status').textContent = 'Memuat dari realm Onyx...';
+    $('list-status').textContent = 'Loading from the Onyx realm...';
     try {
       state.bounties = await fetchBounties();
       renderStats();
       renderList();
       $('list-status').textContent = state.bounties.length
-        ? 'Menampilkan ' + state.bounties.length + ' bounty dari realm live.'
-        : 'Realm live, belum ada bounty.';
+        ? 'Showing ' + state.bounties.length + ' ' + (state.bounties.length === 1 ? 'bounty' : 'bounties') + ' from the live realm.'
+        : 'Live realm, no bounties yet.';
       clearNotice();
     } catch (e) {
-      $('list-status').textContent = 'Gagal memuat dari realm.';
-      notice('Tidak bisa membaca realm Onyx: ' + e.message + '. Coba muat ulang halaman.', 'err');
+      $('list-status').textContent = 'Failed to load from the realm.';
+      notice('Could not read the Onyx realm: ' + e.message + '. Try reloading the page.', 'err');
     }
   }
 
@@ -264,17 +264,17 @@
     var b = state.selected;
     if (!b) return;
     $('detail-title').textContent = '#' + b.id + ' ' + b.title;
-    var deadline = b.deadline ? new Date(b.deadline).toLocaleString('id-ID') : '-';
+    var deadline = b.deadline ? new Date(b.deadline).toLocaleString('en-US') : '-';
     var proof = b.proof
       ? '<a href="' + esc(b.proof) + '" target="_blank" rel="noopener">' + esc(b.proof) + '</a>'
       : '-';
     $('detail-body').innerHTML =
       '<div>' + badge(b.status) + ' <strong>' + esc(formatGnot(b.reward)) + '</strong></div>' +
       '<dl class="kv">' +
-      detailRow('Deskripsi', esc(b.description || '-')) +
-      detailRow('Pembuat', '<span class="addr" title="' + esc(b.poster) + '">' + esc(shortAddr(b.poster)) + '</span>') +
+      detailRow('Description', esc(b.description || '-')) +
+      detailRow('Poster', '<span class="addr" title="' + esc(b.poster) + '">' + esc(shortAddr(b.poster)) + '</span>') +
       detailRow('Builder', b.builder ? '<span class="addr" title="' + esc(b.builder) + '">' + esc(shortAddr(b.builder)) + '</span>' : '-') +
-      detailRow('Bukti', proof) +
+      detailRow('Proof', proof) +
       detailRow('Deadline', esc(deadline)) +
       '</dl>';
     renderActions();
@@ -292,22 +292,22 @@
     var me = state.address;
     var html = '';
     if (!me) {
-      html = '<p class="muted small">Hubungkan Adena untuk melihat aksi yang bisa kamu lakukan pada bounty ini.</p>';
+      html = '<p class="muted small">Connect Adena to see the actions you can take on this bounty.</p>';
     } else if (b.status === 'open') {
-      if (me !== b.poster) html += actionBtn('claim', 'Ambil Bounty Ini');
-      if (me === b.poster) html += actionBtn('cancel', 'Batalkan dan Refund', 'btn-ghost');
+      if (me !== b.poster) html += actionBtn('claim', 'Claim This Bounty');
+      if (me === b.poster) html += actionBtn('cancel', 'Cancel and Refund', 'btn-ghost');
     } else if (b.status === 'claimed') {
-      if (me === b.builder) { html += actionBtn('proof', 'Kirim Bukti'); proofForm.classList.remove('hidden'); }
-      if (me === b.poster) html += '<p class="muted small">Bounty ini sudah diambil. Kamu bisa membatalkan dan refund bila builder melewati deadline tanpa mengirim bukti.</p>' + actionBtn('cancel', 'Batalkan dan Refund', 'btn-ghost');
+      if (me === b.builder) { html += actionBtn('proof', 'Submit Proof'); proofForm.classList.remove('hidden'); }
+      if (me === b.poster) html += '<p class="muted small">This bounty is already claimed. You can cancel and refund if the builder passes the deadline without submitting proof.</p>' + actionBtn('cancel', 'Cancel and Refund', 'btn-ghost');
     } else if (b.status === 'submitted') {
       if (me === b.poster) {
-        html += actionBtn('approve', 'Setujui, Bayar Builder');
-        html += actionBtn('reject', 'Tolak, Refund ke Saya', 'btn-ghost');
+        html += actionBtn('approve', 'Approve, Pay Builder');
+        html += actionBtn('reject', 'Reject, Refund to Me', 'btn-ghost');
       }
-      if (me === b.builder) html += actionBtn('timeout', 'Klaim Timeout (lewat deadline)');
-      if (me !== b.poster && me !== b.builder) html += '<p class="muted small">Bukti sudah masuk dan menunggu keputusan pembuat bounty.</p>';
+      if (me === b.builder) html += actionBtn('timeout', 'Claim Timeout (past deadline)');
+      if (me !== b.poster && me !== b.builder) html += '<p class="muted small">Proof is in and waiting for the poster to decide.</p>';
     } else {
-      html = '<p class="muted small">Bounty ini sudah ' + esc(STATUS_ID[b.status] || b.status).toLowerCase() + ', tidak ada aksi lagi.</p>';
+      html = '<p class="muted small">This bounty is already ' + esc(STATUS_ID[b.status] || b.status).toLowerCase() + ', no more actions.</p>';
     }
     box.innerHTML = html;
     box.querySelectorAll('[data-act]').forEach(function (btn) {
@@ -326,16 +326,16 @@
   async function showDetail(id) {
     state.selectedId = id;
     $('detail-card').classList.remove('hidden');
-    $('detail-body').innerHTML = '<p class="muted">Memuat detail...</p>';
+    $('detail-body').innerHTML = '<p class="muted">Loading detail...</p>';
     $('detail-actions').innerHTML = '';
     $('detail-card').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     try {
       var b = await fetchBountyDetail(id);
-      if (!b) { $('detail-body').innerHTML = '<p class="muted">Bounty tidak ditemukan.</p>'; return; }
+      if (!b) { $('detail-body').innerHTML = '<p class="muted">Bounty not found.</p>'; return; }
       state.selected = b;
       renderDetail();
     } catch (e) {
-      $('detail-body').innerHTML = '<p class="muted">Gagal memuat detail: ' + esc(e.message) + '</p>';
+      $('detail-body').innerHTML = '<p class="muted">Failed to load detail: ' + esc(e.message) + '</p>';
     }
   }
 
@@ -344,11 +344,11 @@
     if (!b) return;
     var label = { claim: 'Claim', proof: 'SubmitProof', approve: 'Approve', reject: 'Reject', cancel: 'Cancel', timeout: 'ClaimTimeout' }[act];
     try {
-      notice('Mengirim transaksi ' + label + ' ke Adena, periksa dan setujui di dompet...', 'info');
+      notice('Sending the ' + label + ' transaction to Adena, check and approve it in your wallet...', 'info');
       var res;
       if (act === 'proof') {
         var proof = $('f-proof').value.trim();
-        if (!proof) { notice('Isi dulu tautan bukti pengerjaan.', 'err'); return; }
+        if (!proof) { notice('Fill in the proof link first.', 'err'); return; }
         res = await sendCall('SubmitProof', [b.id, proof], 0);
       } else if (act === 'claim') {
         res = await sendCall('Claim', [b.id], 0);
@@ -356,10 +356,10 @@
         res = await sendCall(label, [b.id], 0);
       }
       var hash = txHashOf(res);
-      notice('Transaksi ' + label + ' terkirim.' + (hash ? ' Hash: ' + hash : ' Tunggu beberapa detik lalu muat ulang daftar.'), 'ok');
+      notice('Transaction ' + label + ' sent.' + (hash ? ' Hash: ' + hash : ' Wait a few seconds, then reload the list.'), 'ok');
       setTimeout(function () { refreshList(); if (state.selectedId) showDetail(state.selectedId); }, 4000);
     } catch (e) {
-      notice('Transaksi gagal atau dibatalkan: ' + e.message, 'err');
+      notice('Transaction failed or cancelled: ' + e.message, 'err');
     }
   }
 
@@ -368,19 +368,19 @@
   $('connect-btn').addEventListener('click', async function () {
     var btn = $('connect-btn');
     btn.disabled = true;
-    btn.textContent = 'Menghubungkan...';
+    btn.textContent = 'Connecting...';
     try {
       var addr = await connectAdena();
       $('wallet-pill').textContent = shortAddr(addr);
       $('wallet-pill').title = addr;
       $('wallet-pill').classList.remove('hidden');
       btn.classList.add('hidden');
-      notice('Dompet terhubung: ' + addr, 'ok');
+      notice('Wallet connected: ' + addr, 'ok');
       if (state.selected) renderActions();
     } catch (e) {
       notice(e.message, 'err');
       btn.disabled = false;
-      btn.textContent = 'Hubungkan Adena';
+      btn.textContent = 'Connect Adena';
     }
   });
 
@@ -399,23 +399,23 @@
     var rewardGnot = parseFloat($('f-reward').value);
     var days = parseInt($('f-days').value, 10);
     if (!title || !desc || !(rewardGnot > 0) || !(days >= 1 && days <= 365)) {
-      notice('Periksa lagi isian form: judul, deskripsi, hadiah di atas 0, durasi 1 sampai 365 hari.', 'err');
+      notice('Check the form again: title, description, reward above 0, duration 1 to 365 days.', 'err');
       return;
     }
     var rewardUgnot = Math.round(rewardGnot * UGNOT_PER_GNOT);
     var btn = $('create-btn');
     btn.disabled = true;
     try {
-      notice('Mengirim transaksi CreateBounty ke Adena, periksa dan setujui di dompet...', 'info');
+      notice('Sending the CreateBounty transaction to Adena, check and approve it in your wallet...', 'info');
       var res = await sendCall('CreateBounty', [title, desc, days], rewardUgnot);
       var hash = txHashOf(res);
-      notice('Bounty dibuat.' + (hash ? ' Hash: ' + hash : ' Tunggu beberapa detik lalu muat ulang daftar.'), 'ok');
+      notice('Bounty created.' + (hash ? ' Hash: ' + hash : ' Wait a few seconds, then reload the list.'), 'ok');
       $('create-form').reset();
       $('f-reward').value = '0.1';
       $('f-days').value = '7';
       setTimeout(refreshList, 4000);
     } catch (e) {
-      notice('Gagal membuat bounty: ' + e.message, 'err');
+      notice('Failed to create bounty: ' + e.message, 'err');
     } finally {
       btn.disabled = false;
     }
@@ -428,9 +428,9 @@
 
   refreshList();
 
-  } /* akhir guard browser */
+  } /* end browser guard */
 
-  /* Ekspor fungsi murni untuk pengujian Node (tidak berpengaruh di browser). */
+  /* Export pure functions for Node testing (no effect in the browser). */
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = {
       unwrapGnoString: unwrapGnoString,
