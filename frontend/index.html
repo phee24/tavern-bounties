@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<html lang="id">
+<html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Tavern Bounties, Papan Bounty Mikro di Gno.land</title>
-<meta name="description" content="Tavern Bounties: pasang bounty mikro, kerjakan, dan terima hadiah GNOT dengan escrow on-chain di Gno.land Onyx testnet.">
+<title>Tavern Bounties, Micro-Bounty Board on Gno.land</title>
+<meta name="description" content="Tavern Bounties: post micro-bounties, get the work done, and collect GNOT rewards with on-chain escrow on the Gno.land Onyx testnet.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8D%BA%3C/text%3E%3C/svg%3E">
 <link rel="stylesheet" href="styles.css">
 </head>
@@ -15,14 +15,14 @@
       <span class="hero-mug" aria-hidden="true">&#127866;</span>
       <div>
         <h1>Tavern Bounties</h1>
-        <p class="tagline">Papan bounty mikro dengan escrow GNOT. Pasang tugas, kerjakan, terima hadiah.</p>
+        <p class="tagline">A micro-bounty board with GNOT escrow. Post a task, get it done, collect the reward.</p>
       </div>
     </div>
     <div class="hero-meta">
       <span class="pill" id="net-pill">Onyx Testnet (onyx-1)</span>
-      <a class="pill pill-link" id="realm-link" href="https://onyx.testnets.gno.land/r/g15glzylm2vcnjlfn3y83ga75xd2kgndgr0gc4u5/tavernbounties" target="_blank" rel="noopener">Lihat Realm</a>
-      <button class="btn btn-wallet" id="connect-btn" type="button">Hubungkan Adena</button>
-      <span class="pill pill-wallet hidden" id="wallet-pill" title="">Belum terhubung</span>
+      <a class="pill pill-link" id="realm-link" href="https://onyx.testnets.gno.land/r/g15glzylm2vcnjlfn3y83ga75xd2kgndgr0gc4u5/tavernbounties" target="_blank" rel="noopener">View Realm</a>
+      <button class="btn btn-wallet" id="connect-btn" type="button">Connect Adena</button>
+      <span class="pill pill-wallet hidden" id="wallet-pill" title="">Not connected</span>
     </div>
   </div>
 </header>
@@ -30,66 +30,66 @@
 <main class="wrap">
   <div class="notice" id="notice" role="status"></div>
 
-  <section class="stats" aria-label="Ringkasan">
-    <div class="stat"><span class="stat-num" id="stat-total">-</span><span class="stat-label">Total Bounty</span></div>
-    <div class="stat"><span class="stat-num" id="stat-open">-</span><span class="stat-label">Terbuka</span></div>
-    <div class="stat"><span class="stat-num" id="stat-escrow">-</span><span class="stat-label">Escrow Terkunci (GNOT)</span></div>
-    <div class="stat"><span class="stat-num" id="stat-done">-</span><span class="stat-label">Selesai</span></div>
+  <section class="stats" aria-label="Summary">
+    <div class="stat"><span class="stat-num" id="stat-total">-</span><span class="stat-label">Total Bounties</span></div>
+    <div class="stat"><span class="stat-num" id="stat-open">-</span><span class="stat-label">Open</span></div>
+    <div class="stat"><span class="stat-num" id="stat-escrow">-</span><span class="stat-label">Locked Escrow (GNOT)</span></div>
+    <div class="stat"><span class="stat-num" id="stat-done">-</span><span class="stat-label">Done</span></div>
   </section>
 
-  <section class="card" aria-label="Pasang bounty baru">
-    <h2>Pasang Bounty Baru</h2>
-    <p class="muted">Hadiah dikunci sebagai escrow di realm saat bounty dibuat. Hanya ugnot (GNOT) yang diterima. Dana cair paling banyak sekali: ke builder saat disetujui atau timeout, kembali ke kamu saat ditolak atau dibatalkan.</p>
+  <section class="card" aria-label="Post a new bounty">
+    <h2>Post a New Bounty</h2>
+    <p class="muted">The reward is locked as escrow in the realm when the bounty is created. Only ugnot (GNOT) is accepted. Funds pay out at most once: to the builder on approval or timeout, back to you on rejection or cancel.</p>
     <form id="create-form">
-      <label>Judul
-        <input type="text" id="f-title" maxlength="120" required placeholder="Contoh: Perbaiki typo di README">
+      <label>Title
+        <input type="text" id="f-title" maxlength="120" required placeholder="Example: Fix a typo in the README">
       </label>
-      <label>Deskripsi
-        <textarea id="f-desc" rows="3" maxlength="1000" required placeholder="Jelaskan tugasnya dengan jelas: apa yang harus dikerjakan dan bagaimana hasilnya dinilai."></textarea>
+      <label>Description
+        <textarea id="f-desc" rows="3" maxlength="1000" required placeholder="Describe the task clearly: what needs to be done and how the result will be judged."></textarea>
       </label>
       <div class="form-row">
-        <label>Hadiah (GNOT)
+        <label>Reward (GNOT)
           <input type="number" id="f-reward" min="0.000001" step="0.000001" value="0.1" required>
         </label>
-        <label>Durasi (hari, 1-365)
+        <label>Duration (days, 1-365)
           <input type="number" id="f-days" min="1" max="365" step="1" value="7" required>
         </label>
       </div>
-      <button class="btn btn-primary" type="submit" id="create-btn">Pasang Bounty</button>
-      <p class="muted small" id="create-hint">Butuh dompet Adena di jaringan Onyx. Belum punya GNOT testnet? Klaim di <a href="https://faucet.gno.land" target="_blank" rel="noopener">faucet.gno.land</a>.</p>
+      <button class="btn btn-primary" type="submit" id="create-btn">Post Bounty</button>
+      <p class="muted small" id="create-hint">Needs the Adena wallet on the Onyx network. No testnet GNOT yet? Claim some at <a href="https://faucet.gno.land" target="_blank" rel="noopener">faucet.gno.land</a>.</p>
     </form>
   </section>
 
-  <section aria-label="Daftar bounty">
+  <section aria-label="Bounty list">
     <div class="list-head">
-      <h2>Papan Bounty</h2>
-      <button class="btn btn-ghost" id="refresh-btn" type="button">Muat Ulang</button>
+      <h2>Bounty Board</h2>
+      <button class="btn btn-ghost" id="refresh-btn" type="button">Reload</button>
     </div>
-    <p class="muted" id="list-status">Memuat dari realm Onyx...</p>
+    <p class="muted" id="list-status">Loading from the Onyx realm...</p>
     <div class="bounty-list" id="bounty-list"></div>
   </section>
 
-  <section class="card hidden" id="detail-card" aria-label="Detail bounty">
+  <section class="card hidden" id="detail-card" aria-label="Bounty detail">
     <div class="detail-head">
-      <h2 id="detail-title">Detail Bounty</h2>
-      <button class="btn btn-ghost" id="detail-close" type="button">Tutup</button>
+      <h2 id="detail-title">Bounty Detail</h2>
+      <button class="btn btn-ghost" id="detail-close" type="button">Close</button>
     </div>
     <div id="detail-body"></div>
     <div id="detail-actions"></div>
     <form id="proof-form" class="hidden">
-      <label>Bukti pengerjaan (tautan)
+      <label>Work proof (link)
         <input type="url" id="f-proof" required placeholder="https://...">
       </label>
-      <button class="btn btn-primary" type="submit">Kirim Bukti</button>
+      <button class="btn btn-primary" type="submit">Submit Proof</button>
     </form>
   </section>
 
   <footer class="foot">
-    <p>Tavern Bounties berjalan di <strong>Gno.land Onyx testnet</strong>. Ini proyek hackathon Gnome Tavern, bukan layanan resmi Gno.land.</p>
+    <p>Tavern Bounties runs on the <strong>Gno.land Onyx testnet</strong>. This is a Gnome Tavern hackathon project, not an official Gno.land service.</p>
     <p>
-      <a href="https://onyx.testnets.gno.land/r/g15glzylm2vcnjlfn3y83ga75xd2kgndgr0gc4u5/tavernbounties" target="_blank" rel="noopener">Realm di explorer</a> &middot;
-      <a href="https://faucet.gno.land" target="_blank" rel="noopener">Faucet GNOT</a> &middot;
-      <a href="https://adena.app" target="_blank" rel="noopener">Dompet Adena</a>
+      <a href="https://onyx.testnets.gno.land/r/g15glzylm2vcnjlfn3y83ga75xd2kgndgr0gc4u5/tavernbounties" target="_blank" rel="noopener">Realm in explorer</a> &middot;
+      <a href="https://faucet.gno.land" target="_blank" rel="noopener">GNOT Faucet</a> &middot;
+      <a href="https://adena.app" target="_blank" rel="noopener">Adena Wallet</a>
     </p>
   </footer>
 </main>

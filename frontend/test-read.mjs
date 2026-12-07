@@ -1,7 +1,7 @@
-/* Uji baca frontend Tavern Bounties melawan realm Onyx live.
- * Jalanin: node test-read.mjs
- * Menguji: qeval ListBounties + GetBounty via RPC publik, unwrap string Gno,
- * parse daftar dan parse detail. Tidak mengirim transaksi apa pun.
+/* Read tests for the Tavern Bounties frontend against the live Onyx realm.
+ * Run: node test-read.mjs
+ * Tests: qeval ListBounties + GetBounty via public RPC, Gno string unwrap,
+ * list parsing and detail parsing. Sends no transactions.
  */
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
@@ -15,7 +15,7 @@ async function qeval(expr) {
   if (!res.ok) throw new Error('RPC HTTP ' + res.status);
   const json = await res.json();
   const b64 = json?.result?.response?.ResponseBase?.Data;
-  if (!b64) throw new Error('Respons RPC kosong');
+  if (!b64) throw new Error('Empty RPC response');
   return app.unwrapGnoString(Buffer.from(b64, 'base64').toString('utf8'));
 }
 
@@ -26,32 +26,32 @@ function check(name, cond, extra) {
 }
 
 (async () => {
-  // Unit: unwrap + parse tanpa jaringan.
+  // Unit: unwrap + parse without network.
   check('unwrap string', app.unwrapGnoString('("No bounties yet." string)') === 'No bounties yet.');
   check('unwrap newline', app.unwrapGnoString('("- #1: A - 100ugnot - open\\n" string)') === '- #1: A - 100ugnot - open\n');
-  check('parse kosong', JSON.stringify(app.parseList('No bounties yet.')) === '[]');
-  const one = app.parseList('- #1: Perbaiki typo - 100000ugnot - open\n- #2: Logo baru - 2500000ugnot - claimed\n');
-  check('parse 2 baris', one.length === 2 && one[0].id === 1 && one[0].reward === 100000 && one[1].status === 'claimed');
-  check('unsanitize titik', app.unsanitize('GNOT\\. selesai') === 'GNOT. selesai');
+  check('parse empty', JSON.stringify(app.parseList('No bounties yet.')) === '[]');
+  const one = app.parseList('- #1: Fix a typo - 100000ugnot - open\n- #2: New logo - 2500000ugnot - claimed\n');
+  check('parse 2 lines', one.length === 2 && one[0].id === 1 && one[0].reward === 100000 && one[1].status === 'claimed');
+  check('unsanitize dot', app.unsanitize('GNOT\\. done') === 'GNOT. done');
   const det = app.parseBountyDetail('- id: 3\n- title: T\\.\n- description: D\\.\n- reward: 500000ugnot\n- poster: g1abc\n- builder: \n- proof: \n- status: open\n- deadline: 2026-12-14T10:00:00Z');
   check('parse detail', det && det.id === 3 && det.reward === 500000 && det.builder === '' && det.status === 'open' && det.title === 'T.' && det.description === 'D.');
   check('parse 404', app.parseBountyDetail('404') === null);
-  check('format GNOT', app.formatGnot(100000) === '0,1 GNOT' && app.formatGnot(2500000) === '2,5 GNOT');
+  check('format GNOT', app.formatGnot(100000) === '0.1 GNOT' && app.formatGnot(2500000) === '2.5 GNOT');
 
-  // Live: baca realm Onyx.
+  // Live: read the Onyx realm.
   const rawList = await qeval('ListBounties()');
-  console.log('LIVE ListBounties mentah: ' + JSON.stringify(rawList));
+  console.log('LIVE ListBounties raw: ' + JSON.stringify(rawList));
   const list = app.parseList(rawList);
-  check('live list ter-parse', Array.isArray(list), list.length + ' bounty');
+  check('live list parses', Array.isArray(list), list.length + ' bounty');
   for (const b of list) {
     const rawDet = await qeval('GetBounty(' + b.id + ')');
     const d = app.parseBountyDetail(rawDet);
     check('live detail #' + b.id, !!d && d.id === b.id && d.title === b.title && d.reward === b.reward,
-      d ? d.status + ' ' + d.reward + 'ugnot' : 'gagal');
+      d ? d.status + ' ' + d.reward + 'ugnot' : 'failed');
   }
   const missing = await qeval('GetBounty(999999)');
-  check('live GetBounty tak dikenal = 404', app.parseBountyDetail(missing) === null, JSON.stringify(missing));
+  check('live GetBounty unknown = 404', app.parseBountyDetail(missing) === null, JSON.stringify(missing));
 
-  console.log(failures === 0 ? 'SEMUA UJI LOLOS' : failures + ' UJI GAGAL');
+  console.log(failures === 0 ? 'ALL TESTS PASSED' : failures + ' TESTS FAILED');
   process.exit(failures === 0 ? 0 : 1);
 })().catch((e) => { console.error('ERROR: ' + e.message); process.exit(1); });
